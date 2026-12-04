@@ -1,0 +1,12 @@
+.git
+.gitnexus
+.codegraph
+.cursor
+graphify-out
+.env
+.env.*
+!.env.example
+*.md
+docker-compose*.yml
+metadata.json
+dockerfile

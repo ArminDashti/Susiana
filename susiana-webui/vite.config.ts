@@ -49,7 +49,7 @@ export default defineConfig({
   },
   server: {
     host: true,
-    port: Number(process.env.VITE_DEV_PORT || 5178),
+    port: Number(process.env.VITE_DEV_PORT || 5179),
     allowedHosts: true,
     proxy: {
       '/api': {

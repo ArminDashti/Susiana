@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "vue-tsc -b && vite build",
-    "preview": "vite preview --port 5178"
+    "preview": "vite preview --port 5179"
   },
   "dependencies": {
     "@fontsource/ibm-plex-mono": "^5.3.0",

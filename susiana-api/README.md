@@ -32,6 +32,23 @@ go run ./cmd/api
 
 Health check: `GET http://localhost:8080/health`
 
+## Docker
+
+Multi-stage build: `golang:1.26-alpine` compiles a static binary, `alpine:3.24` runs it as a non-root user.
+
+```bash
+# one-time
+docker network create susiana-net
+
+# whole stack from the repo root
+docker compose up -d --build
+
+# or just the API + database
+docker compose up -d --build        # in this folder
+```
+
+API: `http://localhost:8200` (override with `SUSIANA_API_PORT`). PostgreSQL 18 stores its cluster in the `susiana-pgdata-18` volume; the pre-upgrade `susiana-pgdata` volume (PostgreSQL 16) is left in place.
+
 ## Configuration
 
 | Variable | Description |

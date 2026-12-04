@@ -2,14 +2,15 @@ name: susiana
 
 services:
   susiana-pgsql:
-    image: postgres:16-alpine
+    image: postgres:18-alpine
     container_name: susiana-pgsql
     environment:
       POSTGRES_USER: susiana
       POSTGRES_PASSWORD: susiana
       POSTGRES_DB: susiana
     volumes:
-      - susiana-pgdata:/var/lib/postgresql/data
+      # postgres:18 keeps its cluster in /var/lib/postgresql/18/docker
+      - susiana-pgdata:/var/lib/postgresql
     expose:
       - "5432"
     networks:
@@ -19,7 +20,9 @@ services:
       interval: 5s
       timeout: 5s
       retries: 10
-    restart: "no"
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped
 
   susiana-api:
     build:
@@ -37,13 +40,24 @@ services:
       HTTP_PORT: ${INTERNAL_PORT:-8080}
       DATABASE_URL: postgres://susiana:susiana@susiana-pgsql:5432/susiana?sslmode=disable
       MARKET_PROVIDER: ${MARKET_PROVIDER:-stub}
+      MARKET_API_BASE_URL: ${MARKET_API_BASE_URL:-}
+      MARKET_API_KEY: ${MARKET_API_KEY:-}
+      SYNC_INTERVAL: ${SYNC_INTERVAL:-}
       GIN_MODE: ${GIN_MODE:-release}
     networks:
       - app_net
     depends_on:
       susiana-pgsql:
         condition: service_healthy
-    restart: "no"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:${INTERNAL_PORT:-8080}/health >/dev/null || exit 1"]
+      interval: 15s
+      timeout: 3s
+      start_period: 10s
+      retries: 3
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped
 
 networks:
   app_net:
@@ -52,4 +66,5 @@ networks:
 
 volumes:
   susiana-pgdata:
-    name: susiana-pgdata
+    # new name so the old postgres 16 volume stays untouched
+    name: susiana-pgdata-18
