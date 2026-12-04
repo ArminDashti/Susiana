@@ -27,7 +27,7 @@ const APPS = {
     composeProject: COMPOSE_PROJECT,
     portEnv: 'SUSIANA_API_PORT',
     defaultPort: 8200,
-    healthPath: '/',
+    healthPath: '/health',
     externalNetwork: 'susiana-net',
     dataVolumes: ['susiana-pgdata-18'],
     services: ['susiana-api', 'susiana-pgsql'],
@@ -258,7 +258,7 @@ async function stop() {
     return;
   }
   requireDocker();
-  const r = compose(['stop'], cfg.port);
+  const r = compose(['stop', ...ctx.services], cfg.port);
   if (r.status !== 0) fail('docker compose stop failed.', r.status ?? 1);
   if (runningContainers().length > 0) fail('Containers are still running after stop.', 1);
   const free = await isPortFree(cfg.port);
@@ -338,7 +338,9 @@ async function rebuild(opts) {
     const build = compose(['build', '--no-cache', '--pull'], port);
     if (build.status !== 0) fail('Build failed; old install left untouched.', build.status ?? 1);
     removeLegacyContainers();
-    compose(['down'], port);
+    // Scope removal to this app's services: the compose project is shared,
+    // so a plain `down` would also tear down the other app's containers.
+    compose(['rm', '--stop', '--force', ...ctx.services], port);
     const cfg = prior ?? defaultConfig();
     cfg.version = sourceVersion();
     writeConfig(cfg);
