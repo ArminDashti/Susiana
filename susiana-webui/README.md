@@ -16,8 +16,25 @@ npm install
 npm run dev
 ```
 
-Dev URL: `http://localhost:5178`  
+Dev URL: `http://localhost:5179`  
 API proxy target: `VITE_API_PROXY_TARGET` (default `http://127.0.0.1:8080` → [susiana-api](https://github.com/ArminDashti/susiana-api))
+
+## Docker
+
+The UI is served by nginx, which proxies `/api/` and `/health` to `susiana-api`.
+
+```bash
+# one-time
+docker network create susiana-net
+
+# whole stack from the repo root
+docker compose up -d --build
+
+# or just this service
+docker compose up -d --build        # in this folder
+```
+
+URL: `http://localhost:5179` (override with `SUSIANA_WEBUI_PORT`).
 
 ## Login
 

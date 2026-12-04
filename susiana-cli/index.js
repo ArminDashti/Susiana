@@ -29,7 +29,7 @@ const APPS = {
     defaultPort: 8200,
     healthPath: '/',
     externalNetwork: 'susiana-net',
-    dataVolumes: ['susiana-pgdata'],
+    dataVolumes: ['susiana-pgdata-18'],
     services: ['susiana-api', 'susiana-pgsql'],
   },
   webui: {
@@ -38,7 +38,7 @@ const APPS = {
     projectDir: path.join(REPO_ROOT, 'susiana-webui'),
     composeProject: COMPOSE_PROJECT,
     portEnv: 'SUSIANA_WEBUI_PORT',
-    defaultPort: 5178,
+    defaultPort: 5179,
     healthPath: '/',
     externalNetwork: null,
     dataVolumes: [],
@@ -390,7 +390,7 @@ function help() {
 
 Apps (optional; omit to run the command for both, api first):
   api     susiana-api   (default port 8200)
-  webui   susiana-webui (default port 5178)
+  webui   susiana-webui (default port 5179)
 
 Commands:
   status                              Show install, container, port and URL state
@@ -410,7 +410,7 @@ Examples:
   susiana rebuild                     Rebuild both api and webui
   susiana run                         Start both api and webui
   susiana rebuild api --remove-data=no -y
-  susiana port webui --port=5179`);
+  susiana port webui --port=5180`);
 }
 
 function parseArgs(args) {

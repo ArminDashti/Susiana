@@ -138,7 +138,7 @@ unverified) or skip it. This keeps confident guesses out.
 - Published ports are set by `SUSIANA_API_PORT` (default 8200) and `SUSIANA_WEBUI_PORT` (default 5178).
 - On this machine port 5178 is held by another project's `helix-webui` container, so the local webui runs on 5179.
 - The API image builds from the lowercase `susiana-api/dockerfile` through a `build:` section in `susiana-api/docker-compose.yml`.
-- Postgres data lives in the named volume `susiana-pgdata`; removing it deletes the database data.
+- Postgres 18 data lives in the named volume `susiana-pgdata-18`; removing it deletes the database data. The pre-upgrade Postgres 16 volume `susiana-pgdata` is kept as a fallback.
 - The webui sidebar menu is defined in `susiana-webui/src/components/AppShell.vue`, and routes are defined in `susiana-webui/src/router/index.ts`.
 - Containers of this app under an older compose project (e.g. `susiana-api`, `susiana-webui`, or a manual `docker compose up`) are removed by `susiana-cli/index.js` (`legacyContainers`) before `up`, so the container names can be recreated under the `susiana` project.
 - The webui font is Inter: `@fontsource/inter` is imported in `susiana-webui/src/assets/index.css`, and `font-sans` maps to Inter in `tailwind.config.js`.

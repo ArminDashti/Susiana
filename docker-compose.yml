@@ -1,0 +1,7 @@
+# Whole stack: docker compose up -d --build
+# Prerequisite: docker network create susiana-net
+name: susiana
+
+include:
+  - path: susiana-api/docker-compose.yml
+  - path: susiana-webui/docker-compose.yml
