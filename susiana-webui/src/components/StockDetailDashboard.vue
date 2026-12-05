@@ -89,11 +89,11 @@ function pctOf(part: number, total: number): string {
         <div class="rounded-md border bg-card p-3 text-sm">
           <p class="mb-2 text-xs font-semibold uppercase text-muted-foreground">Price</p>
           <dl class="space-y-1 font-mono tabular-nums">
-            <div class="flex justify-between"><dt>last</dt><dd>{{ formatNumber(detail.last) }}</dd></div>
-            <div class="flex justify-between"><dt>close</dt><dd>{{ formatNumber(detail.close) }}</dd></div>
-            <div class="flex justify-between"><dt>open</dt><dd>{{ formatNumber(detail.open) }}</dd></div>
-            <div class="flex justify-between"><dt>prev_close</dt><dd>{{ formatNumber(detail.prev_close) }}</dd></div>
-            <div class="flex justify-between font-semibold" :class="changePositive ? 'text-emerald-600' : 'text-ask'">
+            <div class="flex justify-between gap-2"><dt>last</dt><dd>{{ formatNumber(detail.last) }}</dd></div>
+            <div class="flex justify-between gap-2"><dt>close</dt><dd>{{ formatNumber(detail.close) }}</dd></div>
+            <div class="flex justify-between gap-2"><dt>open</dt><dd>{{ formatNumber(detail.open) }}</dd></div>
+            <div class="flex justify-between gap-2"><dt>prev_close</dt><dd>{{ formatNumber(detail.prev_close) }}</dd></div>
+            <div class="flex justify-between gap-2 font-semibold" :class="changePositive ? 'text-emerald-600' : 'text-ask'">
               <dt>change</dt>
               <dd>{{ formatNumber(detail.change) }} ({{ formatPct(detail.change_pct) }})</dd>
             </div>
@@ -102,32 +102,32 @@ function pctOf(part: number, total: number): string {
         <div class="rounded-md border bg-card p-3 text-sm">
           <p class="mb-2 text-xs font-semibold uppercase text-muted-foreground">Activity</p>
           <dl class="space-y-1 font-mono tabular-nums">
-            <div class="flex justify-between"><dt>trades</dt><dd>{{ formatNumber(detail.trades) }}</dd></div>
-            <div class="flex justify-between"><dt>volume</dt><dd>{{ formatCompact(detail.volume) }}</dd></div>
-            <div class="flex justify-between"><dt>turnover</dt><dd>{{ formatCompact(detail.turnover) }}</dd></div>
-            <div class="flex justify-between"><dt>market_cap</dt><dd>{{ formatCompact(detail.market_cap) }}</dd></div>
+            <div class="flex justify-between gap-2"><dt>trades</dt><dd>{{ formatNumber(detail.trades) }}</dd></div>
+            <div class="flex justify-between gap-2"><dt>volume</dt><dd>{{ formatCompact(detail.volume) }}</dd></div>
+            <div class="flex justify-between gap-2"><dt>turnover</dt><dd>{{ formatCompact(detail.turnover) }}</dd></div>
+            <div class="flex justify-between gap-2"><dt>market_cap</dt><dd>{{ formatCompact(detail.market_cap) }}</dd></div>
           </dl>
         </div>
         <div class="rounded-md border bg-card p-3 text-sm">
           <p class="mb-2 text-xs font-semibold uppercase text-muted-foreground">Range</p>
           <dl class="space-y-1 font-mono tabular-nums">
-            <div class="flex justify-between"><dt>day</dt><dd>{{ formatNumber(detail.day_low) }} – {{ formatNumber(detail.day_high) }}</dd></div>
-            <div class="flex justify-between"><dt>limits</dt><dd>{{ formatNumber(detail.lower_limit) }} – {{ formatNumber(detail.upper_limit) }}</dd></div>
-            <div class="flex justify-between"><dt>week</dt><dd>{{ formatNumber(detail.week_low) }} – {{ formatNumber(detail.week_high) }}</dd></div>
-            <div class="flex justify-between"><dt>year</dt><dd>{{ formatNumber(detail.year_low) }} – {{ formatNumber(detail.year_high) }}</dd></div>
+            <div class="flex justify-between gap-2"><dt>day</dt><dd>{{ formatNumber(detail.day_low) }} – {{ formatNumber(detail.day_high) }}</dd></div>
+            <div class="flex justify-between gap-2"><dt>limits</dt><dd>{{ formatNumber(detail.lower_limit) }} – {{ formatNumber(detail.upper_limit) }}</dd></div>
+            <div class="flex justify-between gap-2"><dt>week</dt><dd>{{ formatNumber(detail.week_low) }} – {{ formatNumber(detail.week_high) }}</dd></div>
+            <div class="flex justify-between gap-2"><dt>year</dt><dd>{{ formatNumber(detail.year_low) }} – {{ formatNumber(detail.year_high) }}</dd></div>
           </dl>
         </div>
         <div class="rounded-md border bg-card p-3 text-sm">
           <p class="mb-2 text-xs font-semibold uppercase text-muted-foreground">Company</p>
           <dl class="space-y-1 font-mono tabular-nums">
-            <div class="flex justify-between"><dt>shares_outstanding</dt><dd>{{ formatCompact(detail.shares_outstanding) }}</dd></div>
-            <div class="flex justify-between"><dt>base_volume</dt><dd>{{ formatNumber(detail.base_volume) }}</dd></div>
-            <div class="flex justify-between"><dt>free_float</dt><dd>{{ formatNumber(detail.free_float, 0) }}%</dd></div>
-            <div class="flex justify-between"><dt>avg_monthly_volume</dt><dd>{{ formatCompact(detail.avg_monthly_volume) }}</dd></div>
-            <div class="flex justify-between"><dt>eps</dt><dd>{{ formatNumber(detail.eps) }}</dd></div>
-            <div class="flex justify-between"><dt>pe_ratio</dt><dd>{{ formatNumber(detail.pe_ratio, 2) }}</dd></div>
-            <div class="flex justify-between"><dt>group_pe</dt><dd>{{ formatNumber(detail.group_pe, 2) }}</dd></div>
-            <div class="flex justify-between"><dt>ps_ratio</dt><dd>{{ formatNumber(detail.ps_ratio, 2) }}</dd></div>
+            <div class="flex justify-between gap-2"><dt>shares_outstanding</dt><dd>{{ formatCompact(detail.shares_outstanding) }}</dd></div>
+            <div class="flex justify-between gap-2"><dt>base_volume</dt><dd>{{ formatNumber(detail.base_volume) }}</dd></div>
+            <div class="flex justify-between gap-2"><dt>free_float</dt><dd>{{ formatNumber(detail.free_float, 0) }}%</dd></div>
+            <div class="flex justify-between gap-2"><dt>avg_monthly_volume</dt><dd>{{ formatCompact(detail.avg_monthly_volume) }}</dd></div>
+            <div class="flex justify-between gap-2"><dt>eps</dt><dd>{{ formatNumber(detail.eps) }}</dd></div>
+            <div class="flex justify-between gap-2"><dt>pe_ratio</dt><dd>{{ formatNumber(detail.pe_ratio, 2) }}</dd></div>
+            <div class="flex justify-between gap-2"><dt>group_pe</dt><dd>{{ formatNumber(detail.group_pe, 2) }}</dd></div>
+            <div class="flex justify-between gap-2"><dt>ps_ratio</dt><dd>{{ formatNumber(detail.ps_ratio, 2) }}</dd></div>
           </dl>
         </div>
       </div>
