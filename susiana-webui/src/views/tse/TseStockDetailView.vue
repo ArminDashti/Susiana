@@ -149,23 +149,34 @@ onMarketEvent((event) => {
         <RouterLink class="text-muted-foreground transition-colors hover:text-foreground" to="/stock-market/iran">
           TSE
         </RouterLink>
-        <span class="text-muted-foreground/60">/</span>
+        <span class="text-border">/</span>
         <span class="font-medium">{{ symbol }}</span>
         <RouterLink
-          class="ml-2 rounded-sm border border-border px-2 py-0.5 text-xs text-muted-foreground transition-colors hover:border-primary/40 hover:text-foreground"
+          class="ml-1 text-xs text-muted-foreground transition-colors hover:text-foreground"
           :to="`/stock-market/iran/${encodeURIComponent(symbol)}/history`"
         >
           History
         </RouterLink>
       </nav>
-      <div class="flex items-center gap-2 text-xs">
-        <span
-          class="rounded-sm border px-2 py-0.5 font-mono uppercase tracking-wide"
-          :class="source === 'tse' ? 'border-bid/30 text-bid' : 'border-border text-muted-foreground'"
-        >
-          {{ source === 'tse' ? 'TSETMC live' : source === 'api' ? 'API' : 'Sample data' }}
+      <div class="flex items-center gap-4 text-xs">
+        <span class="inline-flex items-center gap-1.5 font-mono text-[11px] uppercase tracking-[0.14em]">
+          <span
+            class="h-1.5 w-1.5 rounded-full"
+            :class="source === 'tse' ? 'bg-bid' : 'bg-muted-foreground/50'"
+          />
+          <span :class="source === 'tse' ? 'text-foreground/70' : 'text-muted-foreground'">
+            {{ source === 'tse' ? 'TSETMC' : source === 'api' ? 'API' : 'Sample' }}
+          </span>
         </span>
-        <Button size="sm" variant="outline" :disabled="loading" @click="load">Refresh</Button>
+        <Button
+          size="sm"
+          variant="ghost"
+          class="h-7 px-2 text-xs text-muted-foreground hover:text-foreground"
+          :disabled="loading"
+          @click="load"
+        >
+          Refresh
+        </Button>
       </div>
     </div>
     <p v-if="error" class="text-sm text-muted-foreground">{{ error }}</p>
