@@ -73,6 +73,7 @@ API: `http://localhost:8200` (override with `SUSIANA_API_PORT`). PostgreSQL 18 s
 | `POST` | `/api/v1/sync?type=stock\|etf\|all` | Trigger sync |
 | `GET` | `/api/v1/sync/runs` | Recent sync runs |
 | `GET` | `/api/v1/events` | Server-Sent Events stream (sync + keepalive ping) |
+| `GET` | `/api/v1/tse/instruments/:insCode` | Live TSETMC snapshot for a Tehran instrument (quotes, history, order book) |
 
 Errors use `{ "error": "..." }`.
 

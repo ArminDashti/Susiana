@@ -4,21 +4,86 @@ import { useRoute, RouterLink } from 'vue-router'
 import StockDetailDashboard from '@/components/StockDetailDashboard.vue'
 import { mockStockDetail, type StockDetailMock } from '@/mocks/market'
 import { findStockBySymbol } from '@/api/stocks'
+import { getTseInstrument, TSE_INS_CODES, type TseInstrument } from '@/api/tse'
 import { Button } from '@/components/ui/button'
 import { isMarketSyncEvent, useMarketLive } from '@/lib/market-live'
 
 const route = useRoute()
 const symbol = computed(() => String(route.params.instrument ?? ''))
 const detail = ref<StockDetailMock>(mockStockDetail(symbol.value))
-const source = ref<'api' | 'mock'>('mock')
+const source = ref<'api' | 'mock' | 'tse'>('mock')
 const loading = ref(false)
 const error = ref<string | null>(null)
 const { onMarketEvent } = useMarketLive()
+
+function fromTse(t: TseInstrument, fallbackSymbol: string): StockDetailMock {
+  return {
+    company_name: t.name_fa || t.name_en || fallbackSymbol,
+    symbol: t.ticker || fallbackSymbol,
+    market_segment: t.market_segment || t.board,
+    trading_status: t.trading_status,
+    last: t.last,
+    close: t.close,
+    open: t.open,
+    prev_close: t.prev_close,
+    change: t.change,
+    change_pct: t.change_pct,
+    trades: t.trades,
+    volume: t.volume,
+    turnover: t.turnover,
+    market_cap: t.last * t.shares_outstanding,
+    day_low: t.day_low,
+    day_high: t.day_high,
+    lower_limit: t.price_min,
+    upper_limit: t.price_max,
+    week_low: t.week_low,
+    week_high: t.week_high,
+    year_low: t.year_low,
+    year_high: t.year_high,
+    shares_outstanding: t.shares_outstanding,
+    base_volume: t.base_volume,
+    free_float: 0,
+    avg_monthly_volume: t.avg_monthly_volume,
+    eps: t.eps,
+    pe_ratio: t.pe_ratio,
+    group_pe: 0,
+    ps_ratio: t.ps_ratio,
+    retail_buy_volume: 0,
+    institutional_buy_volume: 0,
+    retail_buy_count: 0,
+    institutional_buy_count: 0,
+    retail_sell_volume: 0,
+    institutional_sell_volume: 0,
+    retail_sell_count: 0,
+    institutional_sell_count: 0,
+    chart: t.history.slice(-15).map((row) => ({ t: row.date.slice(5), price: row.close })),
+    bids: t.bids,
+    asks: t.asks,
+    announcements: [],
+    peers: [],
+  }
+}
 
 async function load() {
   loading.value = true
   error.value = null
   const base = mockStockDetail(symbol.value)
+  const insCode = TSE_INS_CODES[symbol.value.trim().toLowerCase()]
+  if (insCode) {
+    try {
+      const instrument = await getTseInstrument(insCode)
+      detail.value = fromTse(instrument, symbol.value)
+      source.value = 'tse'
+      return
+    } catch (e) {
+      detail.value = base
+      source.value = 'mock'
+      error.value = e instanceof Error ? `${e.message} - showing mock dashboard` : 'TSETMC error'
+      return
+    } finally {
+      loading.value = false
+    }
+  }
   try {
     const stock = await findStockBySymbol(symbol.value)
     if (stock) {

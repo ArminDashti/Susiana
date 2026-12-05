@@ -34,3 +34,5 @@ graphify-out/
 .cursor/hooks.json
 .cursor/agents/
 .cursor/tools/
+
+.token-optimizer/

@@ -60,6 +60,7 @@ func main() {
 	r := gin.New()
 	r.Use(gin.Logger(), gin.Recovery())
 	handler.NewMarketHandler(marketSvc, eventHub).Register(r)
+	handler.NewTseHandler(provider.NewTsetmcProvider()).Register(r)
 
 	srv := &http.Server{
 		Addr:              ":" + cfg.HTTPPort,
