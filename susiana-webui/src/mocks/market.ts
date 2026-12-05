@@ -135,6 +135,7 @@ export type OrderBookLevel = { count: number; volume: number; price: number }
 export type StockDetailMock = {
   company_name: string
   symbol: string
+  as_of?: string
   market_segment: string
   trading_status: string
   last: number
