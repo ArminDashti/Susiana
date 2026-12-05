@@ -21,10 +21,7 @@ onUnmounted(() => {
   if (timer) window.clearInterval(timer)
 })
 
-const clock = computed(() =>
-  now.value.toLocaleTimeString('en-GB', { hour12: false }),
-)
-
+const clock = computed(() => now.value.toLocaleTimeString('en-GB', { hour12: false }))
 const changePositive = computed(() => props.detail.change >= 0)
 
 const peerColumns: GridColumn[] = [
@@ -41,216 +38,375 @@ const announcementColumns: GridColumn[] = [
   { key: 'title', format: 'text' },
 ]
 
-const chartPoints = computed(() => {
-  const prices = props.detail.chart.map((p) => p.price)
-  const min = Math.min(...prices)
-  const max = Math.max(...prices)
-  const w = 520
-  const h = 180
-  const pad = 8
-  return props.detail.chart
-    .map((p, i) => {
-      const x = pad + (i / Math.max(props.detail.chart.length - 1, 1)) * (w - pad * 2)
-      const y = pad + (1 - (p.price - min) / Math.max(max - min, 1)) * (h - pad * 2)
-      return `${x},${y}`
-    })
-    .join(' ')
+const kpis = computed(() => [
+  { label: 'Open', value: formatNumber(props.detail.open) },
+  { label: 'Prev close', value: formatNumber(props.detail.prev_close) },
+  { label: 'Day range', value: `${formatNumber(props.detail.day_low)} - ${formatNumber(props.detail.day_high)}` },
+  { label: 'Volume', value: formatCompact(props.detail.volume) },
+  { label: 'Turnover', value: formatCompact(props.detail.turnover) },
+  { label: 'Trades', value: formatNumber(props.detail.trades) },
+])
+
+const ranges = computed(() => [
+  { label: 'Session', low: props.detail.day_low, high: props.detail.day_high },
+  { label: 'Daily limits', low: props.detail.lower_limit, high: props.detail.upper_limit },
+  { label: '52-week', low: props.detail.year_low, high: props.detail.year_high },
+])
+
+const valuation = computed(() => [
+  { label: 'Market cap', value: formatCompact(props.detail.market_cap) },
+  { label: 'EPS', value: formatNumber(props.detail.eps) },
+  { label: 'P/E', value: formatNumber(props.detail.pe_ratio, 2) },
+  { label: 'Group P/E', value: formatNumber(props.detail.group_pe, 2) },
+  { label: 'P/S', value: formatNumber(props.detail.ps_ratio, 2) },
+])
+
+const company = computed(() => [
+  { label: 'Shares outstanding', value: formatCompact(props.detail.shares_outstanding) },
+  { label: 'Base volume', value: formatNumber(props.detail.base_volume) },
+  { label: 'Free float', value: `${formatNumber(props.detail.free_float, 0)}%` },
+  { label: 'Avg monthly volume', value: formatCompact(props.detail.avg_monthly_volume) },
+])
+
+const hasClientFlow = computed(
+  () =>
+    props.detail.retail_buy_volume +
+      props.detail.institutional_buy_volume +
+      props.detail.retail_sell_volume +
+      props.detail.institutional_sell_volume >
+    0,
+)
+
+const chart = computed(() => {
+  const rows = props.detail.chart
+  if (rows.length < 2) return null
+  const width = 900
+  const height = 300
+  const left = 10
+  const right = 62
+  const top = 14
+  const bottom = 26
+  const prices = rows.map((p) => p.price)
+  const rawMin = Math.min(...prices)
+  const rawMax = Math.max(...prices)
+  const span = Math.max(rawMax - rawMin, 1)
+  const min = rawMin - span * 0.08
+  const max = rawMax + span * 0.08
+  const x = (i: number) => left + (i / (rows.length - 1)) * (width - left - right)
+  const y = (price: number) => top + (1 - (price - min) / (max - min)) * (height - top - bottom)
+  const points = rows.map((row, i) => ({ x: x(i), y: y(row.price), price: row.price, t: row.t }))
+  const line = points.map((p, i) => `${i === 0 ? 'M' : 'L'}${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ')
+  const area = `${line} L${points[points.length - 1].x.toFixed(1)},${(height - bottom).toFixed(1)} L${points[0].x.toFixed(1)},${(height - bottom).toFixed(1)} Z`
+  const gridlines = [0, 1, 2, 3].map((i) => {
+    const price = max - ((max - min) / 3) * i
+    return { y: y(price), label: formatNumber(price) }
+  })
+  const labels = [0, Math.floor((rows.length - 1) / 2), rows.length - 1].map((i) => ({
+    x: x(i),
+    text: rows[i].t,
+  }))
+  const last = points[points.length - 1]
+  return { width, height, line, area, gridlines, labels, last, min: rawMin, max: rawMax }
+})
+
+const book = computed(() => {
+  const bids = props.detail.bids.slice(0, 5)
+  const asks = props.detail.asks.slice(0, 5)
+  const maxVolume = Math.max(1, ...bids.map((b) => b.volume), ...asks.map((a) => a.volume))
+  const bestBid = bids[0]?.price ?? 0
+  const bestAsk = asks[0]?.price ?? 0
+  const spread = bestBid && bestAsk ? bestAsk - bestBid : 0
+  return {
+    bids: bids.map((b) => ({ ...b, depth: (b.volume / maxVolume) * 100 })),
+    asks: asks.map((a) => ({ ...a, depth: (a.volume / maxVolume) * 100 })),
+    bestBid,
+    bestAsk,
+    spread,
+    spreadPct: bestBid ? (spread / bestBid) * 100 : 0,
+  }
 })
 
 function pctOf(part: number, total: number): string {
   if (!total) return '0%'
   return `${((part / total) * 100).toFixed(1)}%`
 }
+
+function positionOf(value: number, low: number, high: number): number {
+  if (!high || high <= low) return 0
+  return Math.min(100, Math.max(0, ((value - low) / (high - low)) * 100))
+}
+
+const bestSpreadLabel = computed(() =>
+  book.value.bestBid
+    ? `${formatNumber(book.value.spread)} (${formatNumber(book.value.spreadPct, 2)}%)`
+    : 'n/a',
+)
 </script>
 
 <template>
   <div class="space-y-4" dir="ltr">
-    <!-- Header -->
-    <div class="flex flex-wrap items-start justify-between gap-3 rounded-md border bg-card px-4 py-3">
-      <div>
-        <h2 class="text-lg font-semibold">
-          {{ detail.company_name }}
-          <span class="text-muted-foreground">({{ detail.symbol }})</span>
-        </h2>
-        <p class="text-sm text-muted-foreground">{{ detail.market_segment }}</p>
+    <section class="s-panel overflow-hidden">
+      <div class="grid lg:grid-cols-[minmax(0,1fr)_320px]">
+        <div class="flex flex-col gap-3 p-5">
+          <div class="flex flex-wrap items-center gap-2 text-[11px] font-medium uppercase tracking-wide">
+            <span class="rounded-sm border border-primary/30 bg-primary/10 px-2 py-0.5 text-primary">
+              {{ detail.market_segment || 'TSE' }}
+            </span>
+            <span
+              class="rounded-sm border px-2 py-0.5"
+              :class="changePositive ? 'border-bid/30 text-bid' : 'border-ask/30 text-ask'"
+            >
+              {{ changePositive ? 'Gaining' : 'Declining' }}
+            </span>
+            <span class="text-muted-foreground">{{ clock }}</span>
+          </div>
+          <div>
+            <h2 class="text-2xl font-semibold leading-tight">
+              <span dir="auto">{{ detail.company_name }}</span>
+            </h2>
+            <p class="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
+              <span class="font-mono text-foreground">{{ detail.symbol }}</span>
+              <span v-if="detail.as_of">Last session {{ detail.as_of }}</span>
+              <span>{{ detail.trading_status }}</span>
+            </p>
+          </div>
+        </div>
+        <div class="flex flex-col justify-center gap-2 border-t border-border/70 p-5 lg:border-l lg:border-t-0">
+          <p class="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">Last price</p>
+          <p class="font-mono text-4xl font-semibold tabular-nums">{{ formatNumber(detail.last) }}</p>
+          <p
+            class="inline-flex w-fit items-center gap-2 rounded-sm px-2 py-0.5 font-mono text-sm tabular-nums"
+            :class="changePositive ? 'bg-bid/10 text-bid' : 'bg-ask/10 text-ask'"
+          >
+            {{ changePositive ? '+' : '' }}{{ formatNumber(detail.change) }} ({{
+              formatPct(detail.change_pct)
+            }})
+          </p>
+        </div>
       </div>
-      <div class="text-right text-sm">
-        <p>
-          Status:
-          <span class="font-medium text-primary">{{ detail.trading_status }}</span>
+
+      <dl class="grid grid-cols-2 divide-x divide-border/70 border-t border-border/70 sm:grid-cols-3 xl:grid-cols-6">
+        <div v-for="kpi in kpis" :key="kpi.label" class="px-4 py-3">
+          <dt class="text-[11px] uppercase tracking-wide text-muted-foreground">{{ kpi.label }}</dt>
+          <dd class="mt-0.5 font-mono text-sm tabular-nums">{{ kpi.value }}</dd>
+        </div>
+      </dl>
+    </section>
+
+    <div class="grid gap-4 xl:grid-cols-[minmax(0,1fr)_360px]">
+      <section class="s-panel flex flex-col p-4">
+        <div class="mb-3 flex items-baseline justify-between">
+          <h3 class="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Price history</h3>
+          <span class="font-mono text-[11px] text-muted-foreground">close, last 15 sessions</span>
+        </div>
+        <div v-if="chart" class="flex-1">
+          <svg :viewBox="`0 0 ${chart.width} ${chart.height}`" class="w-full" role="img" aria-label="Price history">
+            <defs>
+              <linearGradient id="priceFill" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="hsl(var(--primary))" stop-opacity="0.28" />
+                <stop offset="100%" stop-color="hsl(var(--primary))" stop-opacity="0.02" />
+              </linearGradient>
+            </defs>
+            <g v-for="line in chart.gridlines" :key="line.label">
+              <line
+                :x1="8"
+                :x2="chart.width - 58"
+                :y1="line.y"
+                :y2="line.y"
+                stroke="hsl(var(--border))"
+                stroke-dasharray="2 4"
+              />
+              <text
+                :x="chart.width - 54"
+                :y="line.y + 4"
+                class="fill-muted-foreground font-mono text-[11px]"
+              >
+                {{ line.label }}
+              </text>
+            </g>
+            <path :d="chart.area" fill="url(#priceFill)" />
+            <path :d="chart.line" fill="none" stroke="hsl(var(--primary))" stroke-width="2" />
+            <circle :cx="chart.last.x" :cy="chart.last.y" r="3.5" fill="hsl(var(--primary))" />
+            <text
+              v-for="label in chart.labels"
+              :key="label.text"
+              :x="label.x"
+              :y="chart.height - 6"
+              class="fill-muted-foreground font-mono text-[11px]"
+              :text-anchor="label.x < 40 ? 'start' : label.x > chart.width - 90 ? 'end' : 'middle'"
+            >
+              {{ label.text }}
+            </text>
+          </svg>
+        </div>
+        <p v-else class="flex flex-1 items-center justify-center py-16 text-sm text-muted-foreground">
+          No price history for this instrument
         </p>
-        <p class="font-mono tabular-nums text-muted-foreground">{{ clock }}</p>
-      </div>
-    </div>
+      </section>
 
-    <!-- Stats + retail/institutional -->
-    <div class="grid gap-4 xl:grid-cols-[1fr_280px]">
-      <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <div class="rounded-md border bg-card p-3 text-sm">
-          <p class="mb-2 text-xs font-semibold uppercase text-muted-foreground">Price</p>
-          <dl class="space-y-1 font-mono tabular-nums">
-            <div class="flex justify-between gap-2"><dt>last</dt><dd>{{ formatNumber(detail.last) }}</dd></div>
-            <div class="flex justify-between gap-2"><dt>close</dt><dd>{{ formatNumber(detail.close) }}</dd></div>
-            <div class="flex justify-between gap-2"><dt>open</dt><dd>{{ formatNumber(detail.open) }}</dd></div>
-            <div class="flex justify-between gap-2"><dt>prev_close</dt><dd>{{ formatNumber(detail.prev_close) }}</dd></div>
-            <div class="flex justify-between gap-2 font-semibold" :class="changePositive ? 'text-emerald-600' : 'text-ask'">
-              <dt>change</dt>
-              <dd>{{ formatNumber(detail.change) }} ({{ formatPct(detail.change_pct) }})</dd>
-            </div>
-          </dl>
+      <section class="s-panel flex flex-col p-4">
+        <div class="mb-3 flex items-baseline justify-between">
+          <h3 class="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Order book</h3>
+          <span class="font-mono text-[11px] text-muted-foreground">
+            spread {{ bestSpreadLabel }}
+          </span>
         </div>
-        <div class="rounded-md border bg-card p-3 text-sm">
-          <p class="mb-2 text-xs font-semibold uppercase text-muted-foreground">Activity</p>
-          <dl class="space-y-1 font-mono tabular-nums">
-            <div class="flex justify-between gap-2"><dt>trades</dt><dd>{{ formatNumber(detail.trades) }}</dd></div>
-            <div class="flex justify-between gap-2"><dt>volume</dt><dd>{{ formatCompact(detail.volume) }}</dd></div>
-            <div class="flex justify-between gap-2"><dt>turnover</dt><dd>{{ formatCompact(detail.turnover) }}</dd></div>
-            <div class="flex justify-between gap-2"><dt>market_cap</dt><dd>{{ formatCompact(detail.market_cap) }}</dd></div>
-          </dl>
-        </div>
-        <div class="rounded-md border bg-card p-3 text-sm">
-          <p class="mb-2 text-xs font-semibold uppercase text-muted-foreground">Range</p>
-          <dl class="space-y-1 font-mono tabular-nums">
-            <div class="flex justify-between gap-2"><dt>day</dt><dd>{{ formatNumber(detail.day_low) }} – {{ formatNumber(detail.day_high) }}</dd></div>
-            <div class="flex justify-between gap-2"><dt>limits</dt><dd>{{ formatNumber(detail.lower_limit) }} – {{ formatNumber(detail.upper_limit) }}</dd></div>
-            <div class="flex justify-between gap-2"><dt>week</dt><dd>{{ formatNumber(detail.week_low) }} – {{ formatNumber(detail.week_high) }}</dd></div>
-            <div class="flex justify-between gap-2"><dt>year</dt><dd>{{ formatNumber(detail.year_low) }} – {{ formatNumber(detail.year_high) }}</dd></div>
-          </dl>
-        </div>
-        <div class="rounded-md border bg-card p-3 text-sm">
-          <p class="mb-2 text-xs font-semibold uppercase text-muted-foreground">Company</p>
-          <dl class="space-y-1 font-mono tabular-nums">
-            <div class="flex justify-between gap-2"><dt>shares_outstanding</dt><dd>{{ formatCompact(detail.shares_outstanding) }}</dd></div>
-            <div class="flex justify-between gap-2"><dt>base_volume</dt><dd>{{ formatNumber(detail.base_volume) }}</dd></div>
-            <div class="flex justify-between gap-2"><dt>free_float</dt><dd>{{ formatNumber(detail.free_float, 0) }}%</dd></div>
-            <div class="flex justify-between gap-2"><dt>avg_monthly_volume</dt><dd>{{ formatCompact(detail.avg_monthly_volume) }}</dd></div>
-            <div class="flex justify-between gap-2"><dt>eps</dt><dd>{{ formatNumber(detail.eps) }}</dd></div>
-            <div class="flex justify-between gap-2"><dt>pe_ratio</dt><dd>{{ formatNumber(detail.pe_ratio, 2) }}</dd></div>
-            <div class="flex justify-between gap-2"><dt>group_pe</dt><dd>{{ formatNumber(detail.group_pe, 2) }}</dd></div>
-            <div class="flex justify-between gap-2"><dt>ps_ratio</dt><dd>{{ formatNumber(detail.ps_ratio, 2) }}</dd></div>
-          </dl>
-        </div>
-      </div>
-
-      <div class="rounded-md border bg-card p-3 text-sm">
-        <p class="mb-2 text-xs font-semibold uppercase text-muted-foreground">Retail / Institutional</p>
         <table class="w-full text-xs">
           <thead>
-            <tr class="text-muted-foreground">
-              <th class="py-1 text-left"></th>
-              <th class="py-1 text-right">buy_volume</th>
-              <th class="py-1 text-right">%</th>
-              <th class="py-1 text-right">buy_count</th>
+            <tr class="text-[10px] uppercase tracking-wide text-muted-foreground">
+              <th class="pb-1 text-right font-medium">bid volume</th>
+              <th class="pb-1 text-right font-medium">orders</th>
+              <th class="pb-1 text-right font-medium">bid</th>
+              <th class="pb-1 pl-3 text-left font-medium">ask</th>
+              <th class="pb-1 text-right font-medium">volume</th>
+              <th class="pb-1 text-right font-medium">orders</th>
             </tr>
           </thead>
           <tbody class="font-mono tabular-nums">
-            <tr>
-              <td class="py-1">retail</td>
-              <td class="text-right">{{ formatCompact(detail.retail_buy_volume) }}</td>
-              <td class="text-right">{{ pctOf(detail.retail_buy_volume, detail.retail_buy_volume + detail.institutional_buy_volume) }}</td>
-              <td class="text-right">{{ formatNumber(detail.retail_buy_count) }}</td>
-            </tr>
-            <tr>
-              <td class="py-1">institutional</td>
-              <td class="text-right">{{ formatCompact(detail.institutional_buy_volume) }}</td>
-              <td class="text-right">{{ pctOf(detail.institutional_buy_volume, detail.retail_buy_volume + detail.institutional_buy_volume) }}</td>
-              <td class="text-right">{{ formatNumber(detail.institutional_buy_count) }}</td>
+            <tr v-for="i in 5" :key="i" class="border-t border-border/60">
+              <td class="py-1.5 text-right">
+                <span class="relative inline-block w-full text-right">
+                  <span
+                    class="absolute inset-y-0 right-0 rounded-sm bg-bid/10"
+                    :style="{ width: (book.bids[i - 1]?.depth ?? 0) + '%' }"
+                  />
+                  <span class="relative">{{ formatCompact(book.bids[i - 1]?.volume ?? 0) }}</span>
+                </span>
+              </td>
+              <td class="py-1.5 text-right text-muted-foreground">{{ book.bids[i - 1]?.count ?? '-' }}</td>
+              <td class="py-1.5 text-right font-semibold text-bid">
+                {{ book.bids[i - 1] ? formatNumber(book.bids[i - 1].price) : '-' }}
+              </td>
+              <td class="py-1.5 pl-3 text-left font-semibold text-ask">
+                {{ book.asks[i - 1] ? formatNumber(book.asks[i - 1].price) : '-' }}
+              </td>
+              <td class="py-1.5 text-right">
+                <span class="relative inline-block w-full text-right">
+                  <span
+                    class="absolute inset-y-0 left-0 rounded-sm bg-ask/10"
+                    :style="{ width: (book.asks[i - 1]?.depth ?? 0) + '%' }"
+                  />
+                  <span class="relative">{{ formatCompact(book.asks[i - 1]?.volume ?? 0) }}</span>
+                </span>
+              </td>
+              <td class="py-1.5 text-right text-muted-foreground">{{ book.asks[i - 1]?.count ?? '-' }}</td>
             </tr>
           </tbody>
         </table>
-        <table class="mt-3 w-full text-xs">
+        <p v-if="!book.bids.length && !book.asks.length" class="py-10 text-center text-sm text-muted-foreground">
+          No open orders
+        </p>
+      </section>
+    </div>
+
+    <div class="grid gap-4 lg:grid-cols-2 2xl:grid-cols-4">
+      <section class="s-panel p-4">
+        <h3 class="mb-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Valuation</h3>
+        <dl class="space-y-1.5 text-sm">
+          <div v-for="row in valuation" :key="row.label" class="flex justify-between gap-3">
+            <dt class="text-muted-foreground">{{ row.label }}</dt>
+            <dd class="font-mono tabular-nums">{{ row.value }}</dd>
+          </div>
+        </dl>
+      </section>
+
+      <section class="s-panel p-4">
+        <h3 class="mb-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Company</h3>
+        <dl class="space-y-1.5 text-sm">
+          <div v-for="row in company" :key="row.label" class="flex justify-between gap-3">
+            <dt class="text-muted-foreground">{{ row.label }}</dt>
+            <dd class="font-mono tabular-nums">{{ row.value }}</dd>
+          </div>
+        </dl>
+      </section>
+
+      <section class="s-panel p-4 lg:col-span-2">
+        <h3 class="mb-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Ranges</h3>
+        <div class="space-y-3">
+          <div v-for="range in ranges" :key="range.label">
+            <div class="mb-1 flex justify-between text-xs text-muted-foreground">
+              <span>{{ range.label }}</span>
+              <span class="font-mono tabular-nums text-foreground">
+                {{ formatNumber(range.low) }} - {{ formatNumber(range.high) }}
+              </span>
+            </div>
+            <div class="relative h-1.5 overflow-hidden rounded-sm bg-muted">
+              <span
+                class="absolute inset-y-0 left-0 rounded-sm bg-primary/70"
+                :style="{ width: positionOf(detail.last, range.low, range.high) + '%' }"
+              />
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <div class="grid gap-4 xl:grid-cols-3">
+      <section v-if="hasClientFlow" class="s-panel p-4">
+        <h3 class="mb-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+          Retail / institutional
+        </h3>
+        <table class="w-full text-xs">
           <thead>
-            <tr class="text-muted-foreground">
-              <th class="py-1 text-left"></th>
-              <th class="py-1 text-right">sell_volume</th>
-              <th class="py-1 text-right">%</th>
-              <th class="py-1 text-right">sell_count</th>
+            <tr class="text-[10px] uppercase tracking-wide text-muted-foreground">
+              <th class="py-1 text-left font-medium"></th>
+              <th class="py-1 text-right font-medium">buy vol</th>
+              <th class="py-1 text-right font-medium">share</th>
+              <th class="py-1 text-right font-medium">sell vol</th>
+              <th class="py-1 text-right font-medium">share</th>
             </tr>
           </thead>
           <tbody class="font-mono tabular-nums">
-            <tr>
-              <td class="py-1">retail</td>
-              <td class="text-right">{{ formatCompact(detail.retail_sell_volume) }}</td>
-              <td class="text-right">{{ pctOf(detail.retail_sell_volume, detail.retail_sell_volume + detail.institutional_sell_volume) }}</td>
-              <td class="text-right">{{ formatNumber(detail.retail_sell_count) }}</td>
+            <tr class="border-t border-border/60">
+              <td class="py-1.5">retail</td>
+              <td class="py-1.5 text-right">{{ formatCompact(detail.retail_buy_volume) }}</td>
+              <td class="py-1.5 text-right text-muted-foreground">
+                {{ pctOf(detail.retail_buy_volume, detail.retail_buy_volume + detail.institutional_buy_volume) }}
+              </td>
+              <td class="py-1.5 text-right">{{ formatCompact(detail.retail_sell_volume) }}</td>
+              <td class="py-1.5 text-right text-muted-foreground">
+                {{ pctOf(detail.retail_sell_volume, detail.retail_sell_volume + detail.institutional_sell_volume) }}
+              </td>
             </tr>
-            <tr>
-              <td class="py-1">institutional</td>
-              <td class="text-right">{{ formatCompact(detail.institutional_sell_volume) }}</td>
-              <td class="text-right">{{ pctOf(detail.institutional_sell_volume, detail.retail_sell_volume + detail.institutional_sell_volume) }}</td>
-              <td class="text-right">{{ formatNumber(detail.institutional_sell_count) }}</td>
+            <tr class="border-t border-border/60">
+              <td class="py-1.5">institutional</td>
+              <td class="py-1.5 text-right">{{ formatCompact(detail.institutional_buy_volume) }}</td>
+              <td class="py-1.5 text-right text-muted-foreground">
+                {{
+                  pctOf(detail.institutional_buy_volume, detail.retail_buy_volume + detail.institutional_buy_volume)
+                }}
+              </td>
+              <td class="py-1.5 text-right">{{ formatCompact(detail.institutional_sell_volume) }}</td>
+              <td class="py-1.5 text-right text-muted-foreground">
+                {{
+                  pctOf(
+                    detail.institutional_sell_volume,
+                    detail.retail_sell_volume + detail.institutional_sell_volume,
+                  )
+                }}
+              </td>
             </tr>
           </tbody>
         </table>
-      </div>
-    </div>
+      </section>
+      <section v-else class="s-panel flex flex-col justify-center p-4">
+        <h3 class="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+          Retail / institutional
+        </h3>
+        <p class="text-sm text-muted-foreground">
+          Client-type flows are not published by this data source, so buy and sell splits stay blank.
+        </p>
+      </section>
 
-    <!-- Chart + order book -->
-    <div class="grid gap-4 lg:grid-cols-2">
-      <div class="rounded-md border bg-card p-3">
-        <p class="mb-2 text-xs font-semibold uppercase text-muted-foreground">Intraday (price)</p>
-        <svg viewBox="0 0 520 180" class="h-48 w-full">
-          <polyline
-            fill="none"
-            stroke="hsl(var(--primary))"
-            stroke-width="2"
-            :points="chartPoints"
-          />
-        </svg>
-        <div class="mt-1 flex justify-between text-[10px] text-muted-foreground">
-          <span v-for="p in detail.chart" :key="p.t">{{ p.t }}</span>
-        </div>
-      </div>
-
-      <div class="rounded-md border bg-card p-3">
-        <p class="mb-2 text-xs font-semibold uppercase text-muted-foreground">Order book</p>
-        <div class="grid grid-cols-2 gap-2 text-xs">
-          <table class="w-full">
-            <thead>
-              <tr class="bg-bid text-bid-foreground">
-                <th class="px-2 py-1 text-right">count</th>
-                <th class="px-2 py-1 text-right">volume</th>
-                <th class="px-2 py-1 text-right">bid</th>
-              </tr>
-            </thead>
-            <tbody class="font-mono tabular-nums">
-              <tr v-for="(b, i) in detail.bids" :key="'b' + i" class="border-b">
-                <td class="px-2 py-1 text-right">{{ formatNumber(b.count) }}</td>
-                <td class="px-2 py-1 text-right">{{ formatCompact(b.volume) }}</td>
-                <td class="px-2 py-1 text-right text-bid">{{ formatNumber(b.price) }}</td>
-              </tr>
-            </tbody>
-          </table>
-          <table class="w-full">
-            <thead>
-              <tr class="bg-ask text-ask-foreground">
-                <th class="px-2 py-1 text-left">ask</th>
-                <th class="px-2 py-1 text-right">volume</th>
-                <th class="px-2 py-1 text-right">count</th>
-              </tr>
-            </thead>
-            <tbody class="font-mono tabular-nums">
-              <tr v-for="(a, i) in detail.asks" :key="'a' + i" class="border-b">
-                <td class="px-2 py-1 text-left text-ask">{{ formatNumber(a.price) }}</td>
-                <td class="px-2 py-1 text-right">{{ formatCompact(a.volume) }}</td>
-                <td class="px-2 py-1 text-right">{{ formatNumber(a.count) }}</td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-      </div>
-    </div>
-
-    <!-- Announcements + peers -->
-    <div class="grid gap-4 lg:grid-cols-2">
-      <div class="rounded-md border bg-card p-3">
-        <p class="mb-2 text-xs font-semibold uppercase text-muted-foreground">Announcements</p>
+      <section class="s-panel p-4">
+        <h3 class="mb-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Announcements</h3>
         <DataGrid :columns="announcementColumns" :rows="detail.announcements" :searchable="false" row-key="title" />
-      </div>
-      <div class="rounded-md border bg-card p-3">
-        <p class="mb-2 text-xs font-semibold uppercase text-muted-foreground">Peer group</p>
+      </section>
+
+      <section class="s-panel p-4">
+        <h3 class="mb-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Peer group</h3>
         <DataGrid :columns="peerColumns" :rows="detail.peers" :searchable="false" row-key="symbol" />
-      </div>
+      </section>
     </div>
   </div>
 </template>

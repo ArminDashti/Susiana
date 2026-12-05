@@ -97,7 +97,7 @@ const router = createRouter({
           path: 'stock-market/:country/:instrument',
           component: iranOrPlaceholder(TseStockDetailView),
           beforeEnter: titled('instrument'),
-          meta: { title: 'Stock' },
+          meta: { title: 'Stock', wide: true },
         },
         {
           path: 'commodity/crude-oil',

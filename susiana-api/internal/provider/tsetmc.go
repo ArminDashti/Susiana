@@ -13,7 +13,10 @@ import (
 	"time"
 )
 
-var ErrInstrumentNotFound = errors.New("instrument not found")
+var (
+	ErrInstrumentNotFound = errors.New("instrument not found")
+	ErrUpstream           = errors.New("tsetmc upstream unavailable")
+)
 
 const (
 	tsetmcLoaderURL = "https://old.tsetmc.com/Loader.aspx?ParTree=151311&i=%s"
@@ -93,8 +96,8 @@ type TsetmcProvider struct {
 
 func NewTsetmcProvider() *TsetmcProvider {
 	return &TsetmcProvider{
-		client: &http.Client{Timeout: 10 * time.Second},
-		ttl:    30 * time.Second,
+		client: &http.Client{Timeout: 8 * time.Second},
+		ttl:    60 * time.Second,
 		cache:  make(map[string]tsetmcCacheEntry),
 	}
 }
@@ -105,14 +108,17 @@ func (p *TsetmcProvider) Instrument(insCode string) (*TseInstrument, error) {
 		return nil, ErrInstrumentNotFound
 	}
 	p.mu.Lock()
-	if entry, ok := p.cache[insCode]; ok && time.Now().Before(entry.expires) {
-		p.mu.Unlock()
+	entry, cached := p.cache[insCode]
+	p.mu.Unlock()
+	if cached && time.Now().Before(entry.expires) {
 		return entry.instrument, nil
 	}
-	p.mu.Unlock()
 
 	instrument, err := p.fetch(insCode)
 	if err != nil {
+		if cached {
+			return entry.instrument, nil
+		}
 		return nil, err
 	}
 
@@ -125,42 +131,55 @@ func (p *TsetmcProvider) Instrument(insCode string) (*TseInstrument, error) {
 func (p *TsetmcProvider) fetch(insCode string) (*TseInstrument, error) {
 	inst := &TseInstrument{InsCode: insCode, History: []TseHistoryRow{}, Bids: []TseOrderLevel{}, Asks: []TseOrderLevel{}}
 
-	loaderBody, loaderErr := p.get(fmt.Sprintf(tsetmcLoaderURL, insCode))
-	if loaderErr == nil {
-		applyLoader(inst, string(loaderBody))
-	}
-
 	var info tsetmcInfoResponse
 	infoBody, infoErr := p.get(fmt.Sprintf(tsetmcInfoURL, insCode))
+	infoOK := false
 	if infoErr == nil {
-		if err := json.Unmarshal(infoBody, &info); err != nil {
-			infoErr = err
+		if json.Unmarshal(infoBody, &info) == nil && info.InstrumentInfo.CIsin != "" {
+			infoOK = true
+			applyInfo(inst, &info)
 		}
 	}
-	if infoErr == nil {
-		applyInfo(inst, &info)
+
+	var loaderErr error
+	if !infoOK {
+		var loaderBody []byte
+		loaderBody, loaderErr = p.get(fmt.Sprintf(tsetmcLoaderURL, insCode))
+		if loaderErr == nil {
+			applyLoader(inst, string(loaderBody))
+		}
 	}
 
-	if len(inst.Isin) < 10 {
+	if inst.Isin == "" {
+		if infoErr != nil && loaderErr != nil {
+			return nil, fmt.Errorf("%w: %v", ErrUpstream, infoErr)
+		}
 		return nil, ErrInstrumentNotFound
 	}
 	if inst.Ticker == "" {
 		inst.Ticker = inst.NameEN
 	}
 
-	if body, err := p.get(fmt.Sprintf(tsetmcDailyURL, insCode)); err == nil {
-		var daily tsetmcDailyResponse
-		if json.Unmarshal(body, &daily) == nil {
-			applyDaily(inst, &daily)
+	var daily tsetmcDailyResponse
+	var limits tsetmcLimitsResponse
+	var wg sync.WaitGroup
+	wg.Add(2)
+	go func() {
+		defer wg.Done()
+		if body, err := p.get(fmt.Sprintf(tsetmcDailyURL, insCode)); err == nil {
+			_ = json.Unmarshal(body, &daily)
 		}
-	}
+	}()
+	go func() {
+		defer wg.Done()
+		if body, err := p.get(fmt.Sprintf(tsetmcLimitsURL, insCode)); err == nil {
+			_ = json.Unmarshal(body, &limits)
+		}
+	}()
+	wg.Wait()
 
-	if body, err := p.get(fmt.Sprintf(tsetmcLimitsURL, insCode)); err == nil {
-		var limits tsetmcLimitsResponse
-		if json.Unmarshal(body, &limits) == nil {
-			applyLimits(inst, &limits)
-		}
-	}
+	applyDaily(inst, &daily)
+	applyLimits(inst, &limits)
 
 	if inst.Last == 0 {
 		inst.Last = inst.Close
@@ -224,6 +243,7 @@ type tsetmcInfoResponse struct {
 		CIsin         string  `json:"cIsin"`
 		LVal30        string  `json:"lVal30"`
 		LVal18        string  `json:"lVal18"`
+		LVal18AFC     string  `json:"lVal18AFC"`
 		CgrValCot     string  `json:"cgrValCot"`
 		ZTitad        float64 `json:"zTitad"`
 		BaseVol       float64 `json:"baseVol"`
@@ -318,6 +338,9 @@ func applyLoader(inst *TseInstrument, content string) {
 
 func applyInfo(inst *TseInstrument, info *tsetmcInfoResponse) {
 	i := info.InstrumentInfo
+	if i.LVal18AFC != "" {
+		inst.Ticker = i.LVal18AFC
+	}
 	if i.CIsin != "" {
 		inst.Isin = i.CIsin
 	}

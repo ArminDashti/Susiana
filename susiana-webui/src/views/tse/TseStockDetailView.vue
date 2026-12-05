@@ -20,6 +20,7 @@ function fromTse(t: TseInstrument, fallbackSymbol: string): StockDetailMock {
   return {
     company_name: t.name_fa || t.name_en || fallbackSymbol,
     symbol: t.ticker || fallbackSymbol,
+    as_of: t.as_of,
     market_segment: t.market_segment || t.board,
     trading_status: t.trading_status,
     last: t.last,
@@ -142,18 +143,30 @@ onMarketEvent((event) => {
 </script>
 
 <template>
-  <div class="space-y-3">
-    <div class="flex flex-wrap items-center gap-2 text-sm">
-      <RouterLink class="text-primary hover:underline" to="/stock-market/iran">← TSE list</RouterLink>
-      <span class="text-muted-foreground">·</span>
-      <RouterLink
-        class="text-primary hover:underline"
-        :to="`/stock-market/iran/${encodeURIComponent(symbol)}/history`"
-      >
-        History
-      </RouterLink>
-      <span class="rounded bg-muted px-2 py-0.5 text-xs">source: {{ source }}</span>
-      <Button size="sm" variant="outline" :disabled="loading" @click="load">Refresh</Button>
+  <div class="space-y-4">
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <nav class="flex items-center gap-2 text-sm">
+        <RouterLink class="text-muted-foreground transition-colors hover:text-foreground" to="/stock-market/iran">
+          TSE
+        </RouterLink>
+        <span class="text-muted-foreground/60">/</span>
+        <span class="font-medium">{{ symbol }}</span>
+        <RouterLink
+          class="ml-2 rounded-sm border border-border px-2 py-0.5 text-xs text-muted-foreground transition-colors hover:border-primary/40 hover:text-foreground"
+          :to="`/stock-market/iran/${encodeURIComponent(symbol)}/history`"
+        >
+          History
+        </RouterLink>
+      </nav>
+      <div class="flex items-center gap-2 text-xs">
+        <span
+          class="rounded-sm border px-2 py-0.5 font-mono uppercase tracking-wide"
+          :class="source === 'tse' ? 'border-bid/30 text-bid' : 'border-border text-muted-foreground'"
+        >
+          {{ source === 'tse' ? 'TSETMC live' : source === 'api' ? 'API' : 'Sample data' }}
+        </span>
+        <Button size="sm" variant="outline" :disabled="loading" @click="load">Refresh</Button>
+      </div>
     </div>
     <p v-if="error" class="text-sm text-muted-foreground">{{ error }}</p>
     <StockDetailDashboard :detail="detail" />

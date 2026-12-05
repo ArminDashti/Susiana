@@ -86,6 +86,7 @@ const searchItems = computed<SearchItem[]>(() =>
 
 const route = useRoute()
 const router = useRouter()
+const wide = computed(() => route.meta.wide === true)
 const user = computed(() => getStoredUser())
 
 const sidebarCollapsed = ref(localStorage.getItem(SIDEBAR_COLLAPSED_KEY) === 'true')
@@ -277,7 +278,7 @@ watch(
         </div>
         <GlobalSearch :items="searchItems" />
       </header>
-      <div class="mx-auto max-w-[88rem] px-5 py-6 sm:px-7 sm:py-8">
+      <div :class="['px-4 py-4 sm:px-6 sm:py-6', wide ? '' : 'mx-auto max-w-[88rem]']">
         <slot />
       </div>
     </main>
