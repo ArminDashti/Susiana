@@ -8,6 +8,7 @@ import MarketGridView from '@/views/MarketGridView.vue'
 import StockMarketPlaceholderView from '@/views/stock-market/StockMarketPlaceholderView.vue'
 import TseStocksView from '@/views/tse/TseStocksView.vue'
 import TseStockDetailView from '@/views/tse/TseStockDetailView.vue'
+import TseScreenerView from '@/views/tse/TseScreenerView.vue'
 
 function iranOrPlaceholder(live: Component) {
   return defineComponent({
@@ -53,6 +54,12 @@ const router = createRouter({
       children: [
         { path: '', redirect: '/dashboard' },
         { path: 'dashboard', name: 'dashboard', component: DashboardView, meta: { title: 'Dashboard' } },
+        {
+          path: 'screener',
+          name: 'screener',
+          component: TseScreenerView,
+          meta: { title: 'Stock market / Iran / Screener', wide: true },
+        },
         { path: 'stock-market/tse', redirect: '/stock-market/iran' },
         { path: 'stock-market/tse/indexes', redirect: '/stock-market/iran/index' },
         {

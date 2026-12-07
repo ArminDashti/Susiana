@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 	"regexp"
+	"sort"
 	"strconv"
 	"strings"
 	"sync"
@@ -19,10 +20,11 @@ var (
 )
 
 const (
-	tsetmcLoaderURL = "https://old.tsetmc.com/Loader.aspx?ParTree=151311&i=%s"
-	tsetmcInfoURL   = "https://cdn.tsetmc.com/api/Instrument/GetInstrumentInfo/%s"
-	tsetmcDailyURL  = "https://cdn.tsetmc.com/api/ClosingPrice/GetClosingPriceDailyList/%s/0"
-	tsetmcLimitsURL = "https://cdn.tsetmc.com/api/BestLimits/%s"
+	tsetmcLoaderURL   = "https://old.tsetmc.com/Loader.aspx?ParTree=151311&i=%s"
+	tsetmcInfoURL     = "https://cdn.tsetmc.com/api/Instrument/GetInstrumentInfo/%s"
+	tsetmcDailyURL    = "https://cdn.tsetmc.com/api/ClosingPrice/GetClosingPriceDailyList/%s/0"
+	tsetmcLimitsURL   = "https://cdn.tsetmc.com/api/BestLimits/%s"
+	tsetmcScreenerURL = "https://cdn.tsetmc.com/api/ClosingPrice/GetMarketWatch?market=0&paperTypes%5B0%5D=1&showTraded=false&withBestLimits=false&h=12"
 )
 
 type TseOrderLevel struct {
@@ -82,9 +84,39 @@ type TseInstrument struct {
 	Asks              []TseOrderLevel `json:"asks"`
 }
 
+// TseScreenerRow is one equity row from the market watch, shaped for a screener.
+type TseScreenerRow struct {
+	InsCode       string  `json:"ins_code"`
+	Isin          string  `json:"isin"`
+	Ticker        string  `json:"ticker"`
+	Company       string  `json:"company"`
+	Board         string  `json:"board"`
+	MarketSegment string  `json:"market_segment"`
+	SectorCode    string  `json:"sector_code"`
+	PrevClose     float64 `json:"prev_close"`
+	Last          float64 `json:"last"`
+	Open          float64 `json:"open"`
+	Low           float64 `json:"low"`
+	High          float64 `json:"high"`
+	Close         float64 `json:"close"`
+	Volume        float64 `json:"volume"`
+	Value         float64 `json:"value"`
+	Trades        float64 `json:"trades"`
+	Change        float64 `json:"change"`
+	ChangePct     float64 `json:"change_pct"`
+	EPS           float64 `json:"eps"`
+	PE            float64 `json:"pe"`
+}
+
 type tsetmcCacheEntry struct {
 	instrument *TseInstrument
 	expires    time.Time
+}
+
+type tsetmcScreenerCache struct {
+	rows    []TseScreenerRow
+	updated time.Time
+	expires time.Time
 }
 
 type TsetmcProvider struct {
@@ -92,13 +124,18 @@ type TsetmcProvider struct {
 	ttl    time.Duration
 	mu     sync.Mutex
 	cache  map[string]tsetmcCacheEntry
+
+	screenerTTL   time.Duration
+	screenerMu    sync.Mutex
+	screenerCache *tsetmcScreenerCache
 }
 
 func NewTsetmcProvider() *TsetmcProvider {
 	return &TsetmcProvider{
-		client: &http.Client{Timeout: 8 * time.Second},
-		ttl:    60 * time.Second,
-		cache:  make(map[string]tsetmcCacheEntry),
+		client:      &http.Client{Timeout: 25 * time.Second},
+		ttl:         60 * time.Second,
+		cache:       make(map[string]tsetmcCacheEntry),
+		screenerTTL: 30 * time.Second,
 	}
 }
 
@@ -126,6 +163,77 @@ func (p *TsetmcProvider) Instrument(insCode string) (*TseInstrument, error) {
 	p.cache[insCode] = tsetmcCacheEntry{instrument: instrument, expires: time.Now().Add(p.ttl)}
 	p.mu.Unlock()
 	return instrument, nil
+}
+
+// Screener returns the full TSE equity market watch with data shaped for a screener.
+// The result is cached briefly; a stale cache is served when the upstream is unavailable.
+func (p *TsetmcProvider) Screener() ([]TseScreenerRow, time.Time, error) {
+	p.screenerMu.Lock()
+	cached := p.screenerCache
+	p.screenerMu.Unlock()
+	if cached != nil && time.Now().Before(cached.expires) {
+		return cached.rows, cached.updated, nil
+	}
+
+	body, err := p.get(tsetmcScreenerURL)
+	if err != nil {
+		if cached != nil {
+			return cached.rows, cached.updated, nil
+		}
+		return nil, time.Time{}, fmt.Errorf("%w: %v", ErrUpstream, err)
+	}
+
+	var payload tsetmcMarketWatchResponse
+	if err := json.Unmarshal(body, &payload); err != nil {
+		if cached != nil {
+			return cached.rows, cached.updated, nil
+		}
+		return nil, time.Time{}, fmt.Errorf("%w: %v", ErrUpstream, err)
+	}
+
+	rows := make([]TseScreenerRow, 0, len(payload.MarketWatch))
+	for _, item := range payload.MarketWatch {
+		if strings.TrimSpace(item.Ticker) == "" || !equityInstrumentTypes[item.YVal] {
+			continue
+		}
+		row := TseScreenerRow{
+			InsCode:       item.InsCode,
+			Isin:          item.InsID,
+			Ticker:        strings.TrimSpace(item.Ticker),
+			Company:       strings.TrimSpace(item.Company),
+			Board:         item.Board,
+			MarketSegment: screenerSegment(item.Board),
+			SectorCode:    strings.TrimSpace(item.SectorCode),
+			PrevClose:     item.PrevClose,
+			Last:          item.Last,
+			Open:          item.Open,
+			Low:           item.Low,
+			High:          item.High,
+			Close:         item.Close,
+			Volume:        item.Volume,
+			Value:         item.Value,
+			Trades:        item.Trades,
+			Change:        item.Change,
+			EPS:           item.EPS,
+			PE:            float64(item.PE),
+		}
+		if row.Last > 0 {
+			row.Change = row.Last - row.PrevClose
+		}
+		if row.PrevClose > 0 {
+			row.ChangePct = row.Change / row.PrevClose * 100
+		}
+		rows = append(rows, row)
+	}
+
+	// Iranian screeners default to trade value, so the most liquid names lead.
+	sort.SliceStable(rows, func(i, j int) bool { return rows[i].Value > rows[j].Value })
+
+	updated := time.Now()
+	p.screenerMu.Lock()
+	p.screenerCache = &tsetmcScreenerCache{rows: rows, updated: updated, expires: updated.Add(p.screenerTTL)}
+	p.screenerMu.Unlock()
+	return rows, updated, nil
 }
 
 func (p *TsetmcProvider) fetch(insCode string) (*TseInstrument, error) {
@@ -278,6 +386,61 @@ type tsetmcLimitsResponse struct {
 	} `json:"bestLimits"`
 }
 
+type tsetmcMarketWatchResponse struct {
+	MarketWatch []struct {
+		Ticker     string    `json:"lva"`
+		Company    string    `json:"lvc"`
+		InsCode    string    `json:"insCode"`
+		InsID      string    `json:"insID"`
+		Board      string    `json:"cGrValCot"`
+		SectorCode string    `json:"csv"`
+		YVal       int       `json:"yVal"`
+		PrevClose  float64   `json:"py"`
+		Last       float64   `json:"pdv"`
+		Open       float64   `json:"pf"`
+		Low        float64   `json:"pmn"`
+		High       float64   `json:"pmx"`
+		Close      float64   `json:"pcl"`
+		Volume     float64   `json:"qtj"`
+		Value      float64   `json:"qtc"`
+		Trades     float64   `json:"ztt"`
+		Change     float64   `json:"pc"`
+		EPS        float64   `json:"eps"`
+		PE         flexFloat `json:"pe"`
+	} `json:"marketwatch"`
+}
+
+// flexFloat accepts a number, a numeric string, or null from tsetmc payloads.
+type flexFloat float64
+
+func (f *flexFloat) UnmarshalJSON(b []byte) error {
+	s := strings.Trim(string(b), `"`)
+	if s == "" || s == "null" {
+		*f = 0
+		return nil
+	}
+	v, err := strconv.ParseFloat(s, 64)
+	if err != nil {
+		*f = 0
+		return nil
+	}
+	*f = flexFloat(v)
+	return nil
+}
+
+func screenerSegment(board string) string {
+	switch board {
+	case "N1":
+		return "Main Board"
+	case "N2":
+		return "Second Market"
+	case "N3":
+		return "Third Market"
+	default:
+		return "Base Market"
+	}
+}
+
 var (
 	loaderVarPattern = regexp.MustCompile(`(?m)\b([A-Za-z][A-Za-z0-9]*)\s*=\s*(?:'([^']*)'|(-?[0-9]+(?:\.[0-9]+)?))`)
 	boardLabels      = map[string]string{
@@ -285,6 +448,9 @@ var (
 		"N2": "Second Market",
 		"N3": "Third Market",
 	}
+	// yVal groups from the TSETMC market watch: 300, 303, 309, and 313 are equity shares.
+	// Other groups cover bonds, sukuk, funds, options, futures, and rights, which a stock screener excludes.
+	equityInstrumentTypes = map[int]bool{300: true, 303: true, 309: true, 313: true}
 )
 
 func loaderVars(content string) map[string]string {

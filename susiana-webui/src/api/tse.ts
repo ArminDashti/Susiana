@@ -64,3 +64,36 @@ export const TSE_INS_CODES: Record<string, string> = {
 export async function getTseInstrument(insCode: string): Promise<TseInstrument> {
   return apiFetch<TseInstrument>(`/api/v1/tse/instruments/${encodeURIComponent(insCode)}`)
 }
+
+export type TseScreenerRow = {
+  ins_code: string
+  isin: string
+  ticker: string
+  company: string
+  board: string
+  market_segment: string
+  sector_code: string
+  prev_close: number
+  last: number
+  open: number
+  low: number
+  high: number
+  close: number
+  volume: number
+  value: number
+  trades: number
+  change: number
+  change_pct: number
+  eps: number
+  pe: number
+}
+
+export type TseScreenerResponse = {
+  data: TseScreenerRow[]
+  count: number
+  updated_at: string
+}
+
+export async function getTseScreener(): Promise<TseScreenerResponse> {
+  return apiFetch<TseScreenerResponse>('/api/v1/tse/screener')
+}
