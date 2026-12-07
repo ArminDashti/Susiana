@@ -20,6 +20,7 @@ import {
   Mountain,
   PanelLeftClose,
   PanelLeftOpen,
+  ScanSearch,
   Settings,
   Sunrise,
   Sun,
@@ -43,7 +44,7 @@ const groups: NavGroup[] = [
   },
   {
     label: 'Stock market',
-    items: buildStockMarketNav(),
+    items: [link('Screener', '/screener', ScanSearch), ...buildStockMarketNav()],
   },
   {
     label: 'Commodity',
