@@ -59,6 +59,7 @@ export type TseInstrument = {
 
 export const TSE_INS_CODES: Record<string, string> = {
   shabandar: '35366681030756042',
+  iro1bndr0001: '35366681030756042',
 }
 
 export async function getTseInstrument(insCode: string): Promise<TseInstrument> {

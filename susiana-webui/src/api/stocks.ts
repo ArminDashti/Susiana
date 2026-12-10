@@ -14,6 +14,10 @@ export type Stock = {
   institutional_buy_volume?: number | null
   retail_buy_count?: number | null
   institutional_buy_count?: number | null
+  retail_sell_volume?: number | null
+  institutional_sell_volume?: number | null
+  retail_sell_count?: number | null
+  institutional_sell_count?: number | null
   sector_code?: string
   board_code?: string
   security_name?: string
@@ -21,12 +25,20 @@ export type Stock = {
   ticker?: string
   isin: string
   tsetmc_code?: string
+  exchange_code?: string
+  company_code?: string
+  local_symbol_long?: string
+  issuer_isin?: string
+  industry_code?: string
   market_segment?: string
   trading_status?: string
   shares_outstanding?: number | null
   free_float?: number | null
   pe_ratio?: number | null
   eps?: number | null
+  address?: string
+  website?: string
+  fiscal_year_end?: string
   as_of?: string | null
 }
 

@@ -96,9 +96,9 @@ const router = createRouter({
         },
         {
           path: 'stock-market/:country/:instrument/history',
-          component: iranOrPlaceholder(MarketGridView),
+          component: iranOrPlaceholder(TseStockDetailView),
           beforeEnter: titled('history'),
-          meta: { title: 'Stock history', gridKind: 'history' },
+          meta: { title: 'Stock history', section: 'history' },
         },
         {
           path: 'stock-market/:country/:instrument',
