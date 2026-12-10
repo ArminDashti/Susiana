@@ -8,8 +8,6 @@ export type NavItem = {
   children?: NavItem[]
 }
 
-export type NavGroup = { label: string; items: NavItem[] }
-
 export type LinkItem = NavItem & { to: string }
 
 export function link(label: string, to: string, icon?: Component): NavItem {

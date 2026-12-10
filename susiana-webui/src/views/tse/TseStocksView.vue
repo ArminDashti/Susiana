@@ -47,7 +47,8 @@ onMarketEvent((event) => {
 })
 
 function onRowClick(row: MarketRow) {
-  const symbol = String(row.ticker ?? row.isin ?? '')
+  // URL carries the ISIN (ASCII), never the Persian ticker.
+  const symbol = String(row.isin ?? row.ticker ?? '')
   if (symbol) router.push(`/stock-market/iran/${encodeURIComponent(symbol)}`)
 }
 </script>

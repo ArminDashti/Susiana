@@ -4,30 +4,17 @@ import { useRoute, useRouter, RouterLink } from 'vue-router'
 import {
   ArrowRightLeft,
   Bitcoin,
-  Cable,
-  Castle,
-  ChevronDown,
-  Coins,
-  Flag,
-  Flame,
-  Fuel,
+  ChartCandlestick,
+  ChartLine,
   Gem,
-  Globe,
-  Hammer,
   LayoutDashboard,
   LogOut,
-  Map,
-  Mountain,
   PanelLeftClose,
   PanelLeftOpen,
-  ScanSearch,
   Settings,
-  Sunrise,
-  Sun,
-  Trophy,
 } from 'lucide-vue-next'
 import { getStoredUser, logout } from '@/lib/auth'
-import { collectLinks, link, type NavGroup } from '@/lib/navigation'
+import { collectLinks, link, type NavItem } from '@/lib/navigation'
 import { buildStockMarketNav } from '@/lib/stock-market'
 import { Button } from '@/components/ui/button'
 import GlobalSearch, { type SearchItem } from '@/components/GlobalSearch.vue'
@@ -37,57 +24,32 @@ import { useMarketLive } from '@/lib/market-live'
 
 const SIDEBAR_COLLAPSED_KEY = 'susiana.sidebar.collapsed'
 
-const groups: NavGroup[] = [
+const navItems: NavItem[] = [
+  link('Dashboard', '/dashboard', LayoutDashboard),
   {
-    label: 'Overview',
-    items: [link('Dashboard', '/dashboard', LayoutDashboard)],
-  },
-  {
+    key: 'stock-market',
     label: 'Stock market',
-    items: [link('Screener', '/screener', ScanSearch), ...buildStockMarketNav()],
+    icon: ChartCandlestick,
+    children: buildStockMarketNav(),
   },
-  {
-    label: 'Commodity',
-    items: [
-      link('Crude oil', '/commodity/crude-oil', Fuel),
-      link('Natural gas', '/commodity/natural-gas', Flame),
-      link('Gold', '/commodity/gold', Coins),
-      link('Silver', '/commodity/silver', Gem),
-      link('Copper', '/commodity/copper', Cable),
-      link('Steel', '/commodity/steel', Hammer),
-    ],
-  },
-  {
-    label: 'Indexes',
-    items: [
-      link('Asia', '/indexes/asia', Globe),
-      link('Top 30', '/indexes/top30', Trophy),
-      link('Europe', '/indexes/europe', Castle),
-      link('North America', '/indexes/north-america', Flag),
-      link('South America', '/indexes/south-america', Mountain),
-      link('Middle East', '/indexes/middle-east', Sun),
-      link('Australia', '/indexes/australia', Sunrise),
-      link('Africa', '/indexes/africa', Map),
-    ],
-  },
-  {
-    label: 'FX & crypto',
-    items: [
-      link('Currencies', '/currencies', ArrowRightLeft),
-      link('Crypto', '/crypto-currencies', Bitcoin),
-    ],
-  },
+  link('Crypto', '/crypto', Bitcoin),
+  link('Commodity', '/commodity', Gem),
+  link('Indexes', '/indexes', ChartLine),
+  link('FX', '/fx', ArrowRightLeft),
 ]
 
 const searchItems = computed<SearchItem[]>(() =>
-  groups.flatMap((group) =>
-    collectLinks(group.items).map((item) => ({ label: item.label, to: item.to, group: group.label })),
+  navItems.flatMap((item) =>
+    collectLinks([item]).map((linkItem) => ({
+      label: linkItem.label,
+      to: linkItem.to,
+      group: item.children ? item.label : '',
+    })),
   ),
 )
 
 const route = useRoute()
 const router = useRouter()
-const wide = computed(() => route.meta.wide === true)
 const user = computed(() => getStoredUser())
 
 const sidebarCollapsed = ref(localStorage.getItem(SIDEBAR_COLLAPSED_KEY) === 'true')
@@ -118,7 +80,7 @@ function isActive(to: string): boolean {
   return route.path === to || route.path.startsWith(`${to}/`)
 }
 
-function containsActive(items: NavGroup['items']): boolean {
+function containsActive(items: NavItem[]): boolean {
   return items.some(
     (item) =>
       (item.to !== undefined && isActive(item.to)) ||
@@ -126,11 +88,11 @@ function containsActive(items: NavGroup['items']): boolean {
   )
 }
 
-function isOpen(key: string, items: NavGroup['items']): boolean {
+function isOpen(key: string, items: NavItem[]): boolean {
   return openNodes.value[key] ?? containsActive(items)
 }
 
-function toggleNode(key: string, items: NavGroup['items']) {
+function toggleNode(key: string, items: NavItem[]) {
   openNodes.value[key] = !isOpen(key, items)
 }
 
@@ -143,7 +105,7 @@ function linkClass(to: string): string {
 }
 
 // Marks every folder on the path to the active page as open, so the current page is always visible.
-function openActiveBranch(items: NavGroup['items']): boolean {
+function openActiveBranch(items: NavItem[]): boolean {
   let active = false
   for (const item of items) {
     const childActive = item.children !== undefined && openActiveBranch(item.children)
@@ -157,9 +119,9 @@ function openActiveBranch(items: NavGroup['items']): boolean {
 watch(
   () => route.path,
   () => {
-    for (const group of groups) {
-      if (openActiveBranch(group.items)) {
-        openNodes.value[group.label] = true
+    for (const item of navItems) {
+      if (item.children && openActiveBranch(item.children)) {
+        openNodes.value[item.key] = true
       }
     }
   },
@@ -196,49 +158,29 @@ watch(
       </div>
 
       <nav class="flex-1 overflow-y-auto px-2 py-3">
-        <!-- Collapsed: icons only, groups separated by dividers -->
+        <!-- Collapsed: icons only -->
         <template v-if="sidebarCollapsed">
-          <template v-for="(group, index) in groups" :key="group.label">
-            <div v-if="index > 0" class="my-2 border-t" />
-            <RouterLink
-              v-for="item in collectLinks(group.items)"
-              :key="item.key"
-              :to="item.to"
-              :title="item.label"
-              :aria-label="item.label"
-              class="mb-0.5 flex items-center justify-center rounded-md p-2"
-              :class="isActive(item.to) ? 'bg-primary/12 text-primary' : 'text-sidebar-foreground/80 hover:bg-foreground/5'"
-            >
-              <component :is="item.icon" v-if="item.icon" class="h-4 w-4 shrink-0" />
-            </RouterLink>
-          </template>
+          <RouterLink
+            v-for="item in collectLinks(navItems)"
+            :key="item.key"
+            :to="item.to"
+            :title="item.label"
+            :aria-label="item.label"
+            class="mb-0.5 flex items-center justify-center rounded-md p-2"
+            :class="isActive(item.to) ? 'bg-primary/12 text-primary' : 'text-sidebar-foreground/80 hover:bg-foreground/5'"
+          >
+            <component :is="item.icon" v-if="item.icon" class="h-4 w-4 shrink-0" />
+          </RouterLink>
         </template>
 
-        <!-- Expanded: collapsible group sections with nested items -->
-        <template v-else>
-          <div v-for="group in groups" :key="group.label" class="mb-1">
-            <button
-              type="button"
-              class="flex w-full items-center justify-between rounded-md px-2 py-1.5 text-xs font-medium text-muted-foreground hover:bg-foreground/5"
-              :aria-expanded="isOpen(group.label, group.items)"
-              @click="toggleNode(group.label, group.items)"
-            >
-              <span>{{ group.label }}</span>
-              <ChevronDown
-                class="h-3.5 w-3.5 transition-transform"
-                :class="isOpen(group.label, group.items) ? '' : '-rotate-90'"
-              />
-            </button>
-            <div v-show="isOpen(group.label, group.items)" class="ml-2 mt-0.5 border-l border-primary/25 pl-2">
-              <SidebarNavItems
-                :items="group.items"
-                :is-open="isOpen"
-                :toggle="toggleNode"
-                :link-class="linkClass"
-              />
-            </div>
-          </div>
-        </template>
+        <!-- Expanded: icon + name items, Stock market expands to its exchanges -->
+        <SidebarNavItems
+          v-else
+          :items="navItems"
+          :is-open="isOpen"
+          :toggle="toggleNode"
+          :link-class="linkClass"
+        />
       </nav>
 
       <div
@@ -279,7 +221,7 @@ watch(
         </div>
         <GlobalSearch :items="searchItems" />
       </header>
-      <div :class="['px-4 py-4 sm:px-6 sm:py-6', wide ? '' : 'mx-auto max-w-[88rem]']">
+      <div class="px-4 py-4 sm:px-6 sm:py-6">
         <slot />
       </div>
     </main>

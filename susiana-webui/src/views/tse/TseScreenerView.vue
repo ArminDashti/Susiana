@@ -176,8 +176,10 @@ function updatedLabel(): string {
 }
 
 function openRow(row: TseScreenerRow) {
-  if (!row.ticker) return
-  router.push(`/stock-market/iran/${encodeURIComponent(row.ticker)}`)
+  // URL carries the ISIN (ASCII), never the Persian ticker.
+  const id = row.isin || row.ins_code || row.ticker
+  if (!id) return
+  router.push(`/stock-market/iran/${encodeURIComponent(id)}`)
 }
 </script>
 

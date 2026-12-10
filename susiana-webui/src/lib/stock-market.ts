@@ -1,36 +1,16 @@
-import { ChartLine } from 'lucide-vue-next'
+import { Building2, Flag, TrendingUp } from 'lucide-vue-next'
 import { link, type NavItem } from '@/lib/navigation'
 
-export const STOCK_MARKET_REGIONS: { label: string; countries: string[] }[] = [
-  { label: 'Asia', countries: ['Iran', 'Japan', 'China', 'South Korea', 'India'] },
-  { label: 'Europe', countries: ['United Kingdom', 'Germany', 'France'] },
-  { label: 'North America', countries: ['United States', 'Canada', 'Mexico'] },
-  { label: 'South America', countries: ['Brazil', 'Argentina', 'Chile'] },
-  { label: 'Africa', countries: ['South Africa', 'Egypt', 'Nigeria'] },
-  { label: 'Australia', countries: ['Australia', 'New Zealand'] },
+export const STOCK_MARKETS = [
+  { label: 'Iran', slug: 'iran', icon: Flag },
+  { label: 'Nasdaq', slug: 'nasdaq', icon: TrendingUp },
+  { label: 'NYSE', slug: 'nyse', icon: Building2 },
 ]
 
-export function toSlug(value: string): string {
-  return value.toLowerCase().replace(/\s+/g, '-')
-}
-
-export function countryPath(country: string): string {
-  return `/stock-market/${toSlug(country)}`
-}
-
-export function countryIndexPath(country: string): string {
-  return `${countryPath(country)}/index`
+export function countryPath(slug: string): string {
+  return `/stock-market/${slug}`
 }
 
 export function buildStockMarketNav(): NavItem[] {
-  return STOCK_MARKET_REGIONS.map((region) => ({
-    key: `stock-market/${toSlug(region.label)}`,
-    label: region.label,
-    children: region.countries.map((country) => ({
-      key: countryPath(country),
-      label: country,
-      to: countryPath(country),
-      children: [link('Index', countryIndexPath(country), ChartLine)],
-    })),
-  }))
+  return STOCK_MARKETS.map((market) => link(market.label, countryPath(market.slug), market.icon))
 }

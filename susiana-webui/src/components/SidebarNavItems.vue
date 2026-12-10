@@ -63,7 +63,10 @@ defineProps<{
         :aria-expanded="isOpen(item.key, item.children ?? [])"
         @click="toggle(item.key, item.children ?? [])"
       >
-        <span class="truncate">{{ item.label }}</span>
+        <span class="flex min-w-0 items-center gap-2">
+          <component :is="item.icon" v-if="item.icon" class="h-4 w-4 shrink-0" />
+          <span class="truncate">{{ item.label }}</span>
+        </span>
         <ChevronDown
           class="h-3.5 w-3.5 shrink-0 transition-transform"
           :class="isOpen(item.key, item.children ?? []) ? '' : '-rotate-90'"

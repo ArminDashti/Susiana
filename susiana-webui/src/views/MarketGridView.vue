@@ -23,7 +23,6 @@ const router = useRouter()
 
 const grid = computed(() => {
   const kind = String(route.meta.gridKind ?? '')
-  const key = String(route.meta.gridKey ?? route.params.instrument ?? '')
 
   let columns: GridColumn[] = INDEX_COLUMNS
   let rows: MarketRow[] = []
@@ -32,11 +31,11 @@ const grid = computed(() => {
   switch (kind) {
     case 'commodity':
       columns = COMMODITY_COLUMNS
-      rows = mockCommodities[key] ?? []
+      rows = Object.values(mockCommodities).flat()
       break
     case 'index':
       columns = INDEX_COLUMNS
-      rows = mockIndexes[key as keyof typeof mockIndexes] ?? []
+      rows = Object.values(mockIndexes).flat()
       break
     case 'tse-indexes':
       columns = INDEX_COLUMNS

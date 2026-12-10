@@ -29,7 +29,7 @@ const apiHint = ref(import.meta.env.VITE_API_PROXY_TARGET || 'http://127.0.0.1:8
 
     <section>
       <h2 class="mb-2 text-sm font-semibold">Watchlist</h2>
-      <DataGrid :columns="TSE_LIST_COLUMNS" :rows="movers" row-key="ticker" @row-click="(r) => $router.push(`/stock-market/iran/${encodeURIComponent(String(r.ticker))}`)" />
+      <DataGrid :columns="TSE_LIST_COLUMNS" :rows="movers" row-key="ticker" @row-click="(r) => $router.push(`/stock-market/iran/${encodeURIComponent(String(r.isin ?? r.ticker))}`)" />
     </section>
 
     <section>
