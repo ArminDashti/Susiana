@@ -26,7 +26,6 @@ coverage/
 *.zip
 *.7z
 graphify-out/
-.gitnexus/
 !.env.example
 .agents/
 .cursor/mcp.json
